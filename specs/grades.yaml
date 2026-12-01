@@ -1,0 +1,89 @@
+name: grades
+version: 1.0.0
+base_url: http://127.0.0.1:5001
+endpoint_path: /api/grades
+parameters:
+- name: username
+  location: form
+  step_index: 1
+  default_value: student1
+  inferred_type: str
+  is_sensitive: false
+- name: password
+  location: form
+  step_index: 1
+  default_value: ''
+  inferred_type: str
+  is_sensitive: true
+- name: term
+  location: query
+  step_index: 3
+  default_value: '2026'
+  inferred_type: int
+  is_sensitive: false
+token_chains:
+- source_step: 0
+  selector: input[type="hidden"][name="csrf_token"]
+  target_field: csrf_token
+  attr_name: value
+steps:
+- step_index: 0
+  method: GET
+  url: http://127.0.0.1:5001/login
+  query_params: {}
+  headers: {}
+  form_data: {}
+  json_body: null
+  expected_status: 200
+- step_index: 1
+  method: POST
+  url: http://127.0.0.1:5001/login
+  query_params: {}
+  headers: {}
+  form_data:
+    csrf_token: YdQg05ir29UpOX8zG7QpE2VaGiuhlynA
+    username: student1
+    password: ''
+  json_body: null
+  expected_status: 302
+- step_index: 2
+  method: GET
+  url: http://127.0.0.1:5001/dashboard
+  query_params: {}
+  headers: {}
+  form_data: {}
+  json_body: null
+  expected_status: 200
+- step_index: 3
+  method: GET
+  url: http://127.0.0.1:5001/grades
+  query_params:
+    term: '2026'
+  headers: {}
+  form_data: {}
+  json_body: null
+  expected_status: 200
+extraction:
+  table_selector: table#grades-table
+  row_selector: table#grades-table tbody tr
+  columns:
+  - index: 0
+    header: Course Code
+    key: course_code
+    inferred_type: str
+  - index: 1
+    header: Title
+    key: title
+    inferred_type: str
+  - index: 2
+    header: Credits
+    key: credits
+    inferred_type: int
+  - index: 3
+    header: Grade
+    key: grade
+    inferred_type: str
+  - index: 4
+    header: Points
+    key: points
+    inferred_type: float

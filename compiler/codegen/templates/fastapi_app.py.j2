@@ -1,0 +1,100 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastmcp import FastMCP
+from pydantic import BaseModel, Field
+
+from compiler.replay.engine import replay_spec
+from compiler.replay.exceptions import SessionExpiredError, UpstreamResponseError
+from compiler.replay.extractor import SelectorDriftError
+from compiler.spec.models import WorkflowSpec
+
+SPEC_DATA = {{ spec_literal }}
+
+SPEC = WorkflowSpec.model_validate(SPEC_DATA)
+
+
+class {{ pascal_name }}Request(BaseModel):
+{% if param_fields %}
+{% for field in param_fields %}
+{% if field.required %}
+    {{ field.name }}: {{ field.py_type }} = Field(
+        ...,
+        description="Required input parameter '{{ field.name }}' for the {{ spec.name }} workflow.",
+    )
+{% else %}
+    {{ field.name }}: {{ field.py_type }} = Field(
+        default={{ field.default_literal }},
+        description="Input parameter '{{ field.name }}' for the {{ spec.name }} workflow.",
+    )
+{% endif %}
+{% endfor %}
+{% else %}
+    pass
+{% endif %}
+
+
+class {{ pascal_name }}Row(BaseModel):
+{% for col in columns %}
+    {{ col.key }}: {{ col.inferred_type }} = Field(
+        ...,
+        description="Extracted column '{{ col.header }}' from {{ spec.extraction.table_selector }}.",
+    )
+{% endfor %}
+
+
+class {{ pascal_name }}Response(BaseModel):
+    rows: list[{{ pascal_name }}Row] = Field(..., description="Extracted table rows.")
+    row_count: int = Field(..., description="Number of extracted rows.")
+    elapsed_ms: float = Field(..., description="Upstream replay latency in milliseconds.")
+    source_url: str = Field(..., description="Final upstream URL replayed.")
+
+
+@asynccontextmanager
+async def _lifespan(fastapi_app: FastAPI):
+    async with mcp_app.lifespan(fastapi_app):
+        yield
+
+
+app = FastAPI(
+    title="{{ pascal_name }} API",
+    version="{{ spec.version }}",
+    description="Compiled REST and MCP API for legacy workflow '{{ spec.name }}'.",
+    lifespan=_lifespan,
+)
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    """Health check returning service status and workflow name."""
+    return {"status": "ok", "workflow": SPEC.name}
+
+
+@app.post(SPEC.endpoint_path, response_model={{ pascal_name }}Response, operation_id="run_{{ safe_name }}")
+async def run_{{ safe_name }}(payload: {{ pascal_name }}Request, request: Request) -> {{ pascal_name }}Response:
+    """Execute the compiled '{{ spec.name }}' workflow against {{ spec.base_url }} and return extracted rows."""
+    transport = getattr(request.app.state, "replay_transport", None)
+    try:
+        replay_res, extract_res = await replay_spec(
+            SPEC,
+            params=payload.model_dump(),
+            transport=transport,
+        )
+    except SessionExpiredError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except (SelectorDriftError, UpstreamResponseError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    return {{ pascal_name }}Response(
+        rows=[{{ pascal_name }}Row.model_validate(row) for row in extract_res.rows],
+        row_count=extract_res.row_count,
+        elapsed_ms=replay_res.total_elapsed_ms,
+        source_url=SPEC.steps[-1].url if SPEC.steps else SPEC.base_url,
+    )
+
+
+mcp = FastMCP.from_fastapi(app=app, name="{{ pascal_name }} MCP")
+mcp_app = mcp.http_app(path="/")
+app.mount("/mcp", mcp_app)
+
+__all__ = ["app", "mcp"]

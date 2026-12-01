@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: legacy-website-to-api-compiler
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/studio/specs

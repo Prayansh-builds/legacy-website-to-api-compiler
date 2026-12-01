@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Legacy Website-to-API Compiler Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #e2e8f0; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .bar-fill { transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Header & Architecture Strip -->
+    <header class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            Legacy Website-to-API Compiler Studio
+          </h1>
+          <p class="mt-1 text-sm text-slate-400">
+            Compile stateful legacy HTML portals into zero-browser FastAPI endpoints and FastMCP AI-agent tools.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+          <span class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-sky-300">1. HAR Capture</span>
+          <span class="text-slate-600">&rarr;</span>
+          <span class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-violet-300">2. CSRF &amp; Param Inference</span>
+          <span class="text-slate-600">&rarr;</span>
+          <span class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-emerald-300">3. Zero-Browser HTTP Replay</span>
+          <span class="text-slate-600">&rarr;</span>
+          <span class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-amber-300">4. FastAPI + MCP</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Workflow Sidebar -->
+      <aside class="lg:col-span-4 space-y-5">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Compiled Workflows</h2>
+          <div id="spec-list" class="space-y-2"></div>
+        </div>
+
+        <div id="spec-details" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Workflow IR Summary</h2>
+            <span id="detail-steps" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300"></span>
+          </div>
+          <div class="space-y-2 text-sm">
+            <div>
+              <span class="text-slate-500">Endpoint:</span>
+              <code id="detail-endpoint" class="ml-1 text-emerald-400 font-mono"></code>
+            </div>
+            <div>
+              <span class="text-slate-500">Base URL:</span>
+              <code id="detail-base" class="ml-1 text-slate-300 font-mono"></code>
+            </div>
+            <div>
+              <span class="text-slate-500">Chained Tokens:</span>
+              <span id="detail-tokens" class="ml-1 font-mono text-violet-300"></span>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-800">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              Inferred Schema (<code id="detail-selector" class="text-amber-300 normal-case"></code>)
+            </div>
+            <div id="detail-columns" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Interactive Workspace -->
+      <main class="lg:col-span-8 space-y-6">
+        <!-- Speed Race Panel -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold text-white">Live Speed Race</h2>
+              <p class="text-xs text-slate-400">Headless Playwright browser vs. compiled zero-browser HTTP replay</p>
+            </div>
+            <span id="speedup-badge" class="hidden px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-sm"></span>
+          </div>
+
+          <div id="param-inputs" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="btn-race" onclick="runRace()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition disabled:opacity-50">
+              Run Live Speed Race
+            </button>
+            <button onclick="runApiTest(false, false)" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-medium text-sm transition">
+              Execute Compiled API (200)
+            </button>
+            <button onclick="runApiTest(true, false)" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-medium text-sm transition">
+              Simulate Upstream HTML Drift (502)
+            </button>
+            <button onclick="runApiTest(false, true)" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-medium text-sm transition">
+              Test Bad Credentials (401)
+            </button>
+          </div>
+
+          <!-- Comparison Bars -->
+          <div id="race-bars" class="hidden space-y-3 pt-2">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Headless Playwright</span>
+                <span id="pw-ms-label" class="font-mono text-rose-300"></span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                <div id="pw-bar" class="bar-fill h-full bg-rose-500 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Compiled HTTP Engine (httpx + selectolax)</span>
+                <span id="cp-ms-label" class="font-mono text-emerald-300"></span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                <div id="cp-bar" class="bar-fill h-full bg-emerald-400 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagnostics / Output Table -->
+          <div id="output-box" class="hidden rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span id="output-status" class="font-mono font-semibold"></span>
+              <span id="output-meta" class="font-mono text-slate-400"></span>
+            </div>
+            <div id="output-table-wrap" class="overflow-x-auto"></div>
+            <pre id="output-error" class="hidden text-xs font-mono text-rose-300 whitespace-pre-wrap"></pre>
+          </div>
+        </section>
+
+        <!-- Compiled Artifacts Inspector -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button data-tab="yaml" onclick="switchTab('yaml')" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white">workflow.yaml</button>
+              <button data-tab="python" onclick="switchTab('python')" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">FastAPI + MCP (.py)</button>
+              <button data-tab="mcp" onclick="switchTab('mcp')" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">MCP Agent Snippet</button>
+            </div>
+            <button id="btn-copy" onclick="copyCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
+              Copy Code
+            </button>
+          </div>
+          <pre id="code-viewer" class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto max-h-96"></pre>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    let specs = [];
+    let currentSpec = null;
+    let currentCode = { yaml: '', python: '', mcp: '' };
+    let activeTab = 'yaml';
+
+    function defaultParamValue(specName, param) {
+      if (param.name === 'password') return 'pass123';
+      if (param.name === 'username') return param.default_value || 'student1';
+      if (specName === 'attendance' && param.name === 'semester') return '4';
+      if (specName === 'grades' && param.name === 'term') return '2025';
+      return param.default_value || '';
+    }
+
+    async function loadSpecs() {
+      const res = await fetch('/api/studio/specs');
+      specs = await res.json();
+      const list = document.getElementById('spec-list');
+      list.innerHTML = specs.map(s => `
+        <button onclick="selectSpec('${s.name}')" id="spec-btn-${s.name}"
+          class="w-full text-left px-4 py-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-sky-500/50 transition flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-sm text-white">${s.name}</div>
+            <div class="text-xs font-mono text-slate-400">POST ${s.endpoint_path}</div>
+          </div>
+          <span class="text-xs font-mono text-slate-500">${s.step_count} steps</span>
+        </button>
+      `).join('');
+      if (specs.length > 0) await selectSpec(specs[0].name);
+    }
+
+    async function selectSpec(name) {
+      currentSpec = specs.find(s => s.name === name);
+      document.querySelectorAll('#spec-list button').forEach(btn => {
+        btn.classList.toggle('border-sky-500', btn.id === `spec-btn-${name}`);
+        btn.classList.toggle('bg-slate-800/80', btn.id === `spec-btn-${name}`);
+      });
+
+      document.getElementById('detail-steps').textContent = `${currentSpec.step_count} HTTP steps`;
+      document.getElementById('detail-endpoint').textContent = `POST ${currentSpec.endpoint_path}`;
+      document.getElementById('detail-base').textContent = currentSpec.base_url;
+      document.getElementById('detail-tokens').textContent =
+        currentSpec.token_chains.map(t => t.target_field).join(', ') || 'none';
+      document.getElementById('detail-selector').textContent = currentSpec.extraction.table_selector;
+      document.getElementById('detail-columns').innerHTML = currentSpec.extraction.columns.map(c =>
+        `<span class="px-2 py-1 rounded-md bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200">${c.key}: <span class="text-sky-300">${c.inferred_type}</span></span>`
+      ).join('');
+
+      document.getElementById('param-inputs').innerHTML = currentSpec.parameters.map(p => `
+        <label class="block">
+          <span class="text-xs font-mono text-slate-400">${p.name} (${p.inferred_type})</span>
+          <input id="param-${p.name}" type="${p.is_sensitive ? 'password' : 'text'}"
+            value="${defaultParamValue(currentSpec.name, p)}"
+            class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-sky-500" />
+        </label>
+      `).join('');
+
+      const codeRes = await fetch(`/api/studio/code/${name}`);
+      const codeData = await codeRes.json();
+      currentCode.yaml = codeData.yaml;
+      currentCode.python = codeData.python;
+      currentCode.mcp = [
+        `from fastmcp import Client`,
+        ``,
+        `# Connect any MCP-compatible AI agent to the mounted /mcp endpoint:`,
+        `async with Client("http://127.0.0.1:8000/mcp") as client:`,
+        `    tools = await client.list_tools()`,
+        `    result = await client.call_tool("run_${name}", {`,
+        ...currentSpec.parameters.map(p => `        "${p.name}": "${defaultParamValue(name, p)}",`),
+        `    })`,
+        `    print(result.structured_content)`,
+      ].join('\n');
+      switchTab(activeTab);
+    }
+
+    function collectParams(forceBadPassword = false) {
+      const params = {};
+      for (const p of currentSpec.parameters) {
+        const el = document.getElementById(`param-${p.name}`);
+        let val = el ? el.value : '';
+        if (forceBadPassword && p.name === 'password') val = 'wrong-password';
+        params[p.name] = p.inferred_type === 'int' && /^\d+$/.test(val) ? Number(val) : val;
+      }
+      return params;
+    }
+
+    function renderRowsTable(rows) {
+      if (!rows || rows.length === 0) return '<p class="text-xs text-slate-500">No rows returned.</p>';
+      const cols = Object.keys(rows[0]);
+      return `
+        <table class="w-full text-left text-xs font-mono border-collapse">
+          <thead><tr class="border-b border-slate-800 text-slate-400">
+            ${cols.map(c => `<th class="py-2 pr-4">${c}</th>`).join('')}
+          </tr></thead>
+          <tbody>
+            ${rows.map(r => `<tr class="border-b border-slate-900 text-slate-200">
+              ${cols.map(c => `<td class="py-1.5 pr-4">${r[c]}</td>`).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function runRace() {
+      const btn = document.getElementById('btn-race');
+      btn.disabled = true;
+      btn.textContent = 'Racing Browser vs HTTP...';
+      try {
+        const res = await fetch(`/api/studio/race/${currentSpec.name}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ params: collectParams(false) }),
+        });
+        const data = await res.json();
+        document.getElementById('race-bars').classList.remove('hidden');
+        document.getElementById('pw-ms-label').textContent = `${data.playwright_ms} ms`;
+        document.getElementById('cp-ms-label').textContent = `${data.compiled_ms} ms`;
+        const maxMs = Math.max(data.playwright_ms, data.compiled_ms, 1);
+        document.getElementById('pw-bar').style.width = `${(data.playwright_ms / maxMs) * 100}%`;
+        document.getElementById('cp-bar').style.width = `${Math.max(3, (data.compiled_ms / maxMs) * 100)}%`;
+
+        const badge = document.getElementById('speedup-badge');
+        badge.textContent = `${data.speedup_factor}x FASTER`;
+        badge.classList.remove('hidden');
+
+        showOutput(200, `${data.row_count} rows | Compiled ${data.compiled_ms} ms vs Playwright ${data.playwright_ms} ms`, data.rows, null);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Live Speed Race';
+      }
+    }
+
+    async function runApiTest(simulateDrift, badCredentials) {
+      const res = await fetch(`/api/studio/run/${currentSpec.name}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          params: collectParams(badCredentials),
+          simulate_drift: simulateDrift,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showOutput(res.status, `${data.row_count} rows | ${data.elapsed_ms} ms | ${data.source_url}`, data.rows, null);
+      } else {
+        showOutput(res.status, simulateDrift ? 'SelectorDriftError' : 'SessionExpiredError', null, data.detail || JSON.stringify(data));
+      }
+    }
+
+    function showOutput(status, meta, rows, errorText) {
+      const box = document.getElementById('output-box');
+      box.classList.remove('hidden');
+      const statusEl = document.getElementById('output-status');
+      statusEl.textContent = `HTTP ${status}`;
+      statusEl.className = `font-mono font-semibold ${status === 200 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('output-meta').textContent = meta;
+      const errEl = document.getElementById('output-error');
+      const tableWrap = document.getElementById('output-table-wrap');
+      if (errorText) {
+        errEl.textContent = errorText;
+        errEl.classList.remove('hidden');
+        tableWrap.innerHTML = '';
+      } else {
+        errEl.classList.add('hidden');
+        tableWrap.innerHTML = renderRowsTable(rows);
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = `tab-btn px-3 py-1.5 rounded-lg text-xs font-medium ${active ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`;
+      });
+      document.getElementById('code-viewer').textContent = currentCode[tab] || '';
+    }
+
+    async function copyCode() {
+      await navigator.clipboard.writeText(currentCode[activeTab] || '');
+      const btn = document.getElementById('btn-copy');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy Code'; }, 1200);
+    }
+
+    loadSpecs();
+  </script>
+</body>
+</html>

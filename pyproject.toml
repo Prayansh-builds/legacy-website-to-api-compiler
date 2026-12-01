@@ -1,0 +1,37 @@
+[project]
+name = "legacy-web-to-api"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Prayansh_Build", email = "prayansh26100@iiitnr.edu.in" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "fastmcp>=4.2.6",
+    "flask>=3.1.3",
+    "httpx>=0.29.0",
+    "jinja2>=3.1.6",
+    "playwright>=1.65.2",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "selectolax>=1.0.2",
+    "uvicorn>=0.55.0",
+]
+
+[project.scripts]
+legacy-web-to-api = "legacy_web_to_api:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "respx>=0.23.1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
