@@ -115,7 +115,10 @@ async def _run_playwright_workflow(base_url: str, spec_name: str, params: dict[s
 
     t0 = time.perf_counter()
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
+        browser = await p.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage"],
+        )
         try:
             context = await browser.new_context()
             page = await context.new_page()
