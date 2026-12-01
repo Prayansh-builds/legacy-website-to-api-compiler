@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-RUN uv run playwright install --with-deps chromium
+RUN uv run --no-project playwright install --with-deps chromium
 
 COPY src/ ./src/
 COPY compiler/ ./compiler/
